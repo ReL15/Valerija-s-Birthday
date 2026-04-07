@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Su gimtadieniu Valerija ✨</title>
+    
+    <!-- Stiliai prezentacijai -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif;
+            background: black;
+            color: white;
+        }
+
+        /* 2D prezentacijos canvas */
+        #space {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            transition: opacity 2s ease;
+        }
+
+        .container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            text-align: center;
+            padding: 20px;
+            z-index: 20;
+            transition: opacity 2s ease;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: 0.8s;
+            text-shadow: 0 0 10px #4da6ff, 0 0 20px #4da6ff, 0 0 40px #1a75ff;
+            font-family: 'Comic Sans MS', cursive;
+            background: rgba(0,0,0,0.3);
+            padding: 20px;
+            border-radius: 50px;
+            backdrop-filter: blur(5px);
+        }
+
+        .show {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        button {
+            margin-top: 30px;
+            padding: 14px 30px;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(45deg, #4da6ff, #66ccff);
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 0 20px #4da6ff;
+            font-family: 'Comic Sans MS', cursive;
+            font-weight: bold;
+            transition: transform 0.3s;
+            pointer-events: auto;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+        }
+
+        .zoom {
+            transform: scale(1.15);
+        }
+
+        /* 3D konteineris (iš pradžių paslėptas) */
+        #canvas3d-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0;
+            transition: opacity 3s ease;
+        }
+
+        /* 3D elemento instrukcijos */
+        .info-3d {
+            position: fixed;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: rgba(255,255,255,0.8);
+            font-size: 12px;
+            z-index: 30;
+            background: rgba(0,0,0,0.4);
+            padding: 8px;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            border-radius: 20px;
+            width: fit-content;
+            margin: 0 auto;
+            bottom: 20px;
+            font-family: 'Comic Sans MS', cursive;
+            opacity: 0;
+            transition: opacity 2s ease;
+        }
+
+        .title-3d {
+            position: fixed;
+            top: 30px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: #FFE4B5;
+            font-size: 1.5rem;
+            z-index: 30;
+            text-shadow: 0 0 20px rgba(255,150,100,0.8);
+            pointer-events: none;
+            font-family: 'Comic Sans MS', cursive;
+            letter-spacing: 2px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 2s ease;
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 1.5rem; }
+            button { font-size: 14px; padding: 10px 20px; }
+            .title-3d { font-size: 1rem; top: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 2D canvas prezentacijai -->
+    <canvas id="space"></canvas>
+
+    <!-- Prezentacijos konteineris -->
+    <div class="container" id="container">
+        <h1 id="text">Ei 👀</h1>
+        <button onclick="startPresentation()">Pradėti ✨</button>
+    </div>
+
+    <!-- 3D konteineris (bus rodomas vėliau) -->
+    <div id="canvas3d-container"></div>
+
+    <!-- 3D vaizdo elementai (iš pradžių paslėpti) -->
+    <div class="title-3d" id="title3d">🌙 Su gimtadieniu Valerija 🌙</div>
+    <div class="info-3d" id="info3d">✨ Su meile nuo Jorge 🌙</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script>
+        // ==================== PREZENTACIJA (2D Canvas) ====================
+        const canvas2d = document.getElementById("space");
+        const ctx = canvas2d.getContext("2d");
+
+        function resizeCanvas() {
+            canvas2d.width = window.innerWidth;
+            canvas2d.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        let stars = [];
+        let particles = [];
+
+        // Sukurti žvaigždes
+        for (let i = 0; i < 400; i++) {
+            stars.push({
+                x: Math.random() * canvas2d.width,
+                y: Math.random() * canvas2d.height,
+                size: Math.random() * 2.5,
+                speed: Math.random() * 0.5
+            });
+        }
+
+        // Sukurti daleles
+        for (let i = 0; i < 100; i++) {
+            particles.push({
+                x: Math.random() * canvas2d.width,
+                y: Math.random() * canvas2d.height,
+                size: Math.random() * 3,
+                alpha: Math.random(),
+                speed: Math.random() * 0.3
+            });
+        }
+
+        function draw2d() {
+            ctx.fillStyle = "rgba(0,0,0,0.3)";
+            ctx.fillRect(0, 0, canvas2d.width, canvas2d.height);
+
+            stars.forEach(s => {
+                ctx.fillStyle = "white";
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+                s.y += s.speed;
+                if (s.y > canvas2d.height) s.y = 0;
+            });
+
+            particles.forEach(p => {
+                ctx.fillStyle = `rgba(100,150,255,${p.alpha})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                p.y += p.speed;
+                if (p.y > canvas2d.height) p.y = 0;
+            });
+
+            requestAnimationFrame(draw2d);
+        }
+        draw2d();
+
+        // Prezentacijos žinutės (Lietuviškai)
+        const messages = [
+            "Ei 👀",
+            "tiesiog norėjau kai ką pasakyti...",
+            "ačiū, kad visada esi šalia 🙌",
+            "už juoką 😂",
+            "už beprotiškas akimirkas 🤪",
+            "ir už tai, kad esi nuostabi draugė ✨",
+            "iš tikrųjų...",
+            "esi vienas geriausių žmonių, kuriuos pažįstu 💙"
+        ];
+
+        let msgIndex = 0;
+        const textElement = document.getElementById("text");
+        const container = document.getElementById("container");
+        let isTransitioning = false;
+
+        function startPresentation() {
+            if (isTransitioning) return;
+            document.querySelector("button").style.display = "none";
+            nextMessage();
+        }
+
+        function nextMessage() {
+            if (msgIndex < messages.length) {
+                textElement.classList.remove("show");
+
+                setTimeout(() => {
+                    textElement.textContent = messages[msgIndex];
+                    textElement.classList.add("show");
+
+                    container.classList.add("zoom");
+                    setTimeout(() => {
+                        container.classList.remove("zoom");
+                    }, 2000);
+
+                    msgIndex++;
+                    setTimeout(nextMessage, 2800);
+                }, 500);
+            } else {
+                finaleAndTransition();
+            }
+        }
+
+        function finaleAndTransition() {
+            textElement.textContent = "Tu esi labai brangus mano gyvenime 💙";
+            textElement.classList.add("show");
+
+            // Sukurti dalelių sprogimą
+            for (let i = 0; i < 80; i++) {
+                particles.push({
+                    x: canvas2d.width / 2,
+                    y: canvas2d.height / 2,
+                    size: Math.random() * 5,
+                    alpha: 1,
+                    speed: Math.random() * 3
+                });
+            }
+
+            // Palaukti ir pereiti prie 3D
+            setTimeout(() => {
+                // Paslėpti prezentaciją
+                document.getElementById("space").style.opacity = "0";
+                container.style.opacity = "0";
+                
+                setTimeout(() => {
+                    // Visiškai paslėpti prezentacijos elementus
+                    document.getElementById("space").style.display = "none";
+                    container.style.display = "none";
+                    
+                    // Rodyti 3D konteinerį
+                    document.getElementById("canvas3d-container").style.opacity = "1";
+                    document.getElementById("title3d").style.opacity = "1";
+                    document.getElementById("info3d").style.opacity = "1";
+                    
+                    // Paleisti 3D pasaulį
+                    init3DWorld();
+                }, 2000);
+            }, 3000);
+        }
+
+        // ==================== 3D PASAULIS (Three.js) ====================
+        async function init3DWorld() {
+            // Importuoti Three.js ir modulius
+            const THREE = await import('three');
+            const { CSS2DRenderer, CSS2DObject } = await import('three/addons/renderers/CSS2DRenderer.js');
+            const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+
+            // --- Pradinė konfigūracija ---
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a2a);
+            scene.fog = new THREE.FogExp2(0x0a0a2a, 0.0003);
+
+            // Kamera
+            const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 2, 16);
+            camera.lookAt(0, 0, 0);
+
+            // Rendereriai
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById("canvas3d-container").appendChild(renderer.domElement);
+
+            const labelRenderer = new CSS2DRenderer();
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.domElement.style.position = 'absolute';
+            labelRenderer.domElement.style.top = '0px';
+            labelRenderer.domElement.style.left = '0px';
+            labelRenderer.domElement.style.pointerEvents = 'none';
+            document.getElementById("canvas3d-container").appendChild(labelRenderer.domElement);
+
+            // --- Valdikliai su ZOOM ---
+            const controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.rotateSpeed = 1.0;
+            controls.enableZoom = true;
+            controls.zoomSpeed = 1.5;
+            controls.enablePan = false;
+            controls.target.set(0, 0, 0);
+            controls.maxDistance = 30;
+            controls.minDistance = 5;
+
+            // --- ANIMACINĖ ŽEMĖ (Caricature Earth) ---
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx2d = canvas.getContext('2d');
+            
+            ctx2d.fillStyle = '#4aa3df';
+            ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx2d.fillStyle = '#7bc47f';
+            
+            ctx2d.beginPath();
+            ctx2d.moveTo(150, 300);
+            ctx2d.bezierCurveTo(200, 250, 280, 220, 320, 260);
+            ctx2d.bezierCurveTo(350, 290, 340, 350, 300, 380);
+            ctx2d.bezierCurveTo(260, 400, 200, 380, 160, 350);
+            ctx2d.bezierCurveTo(130, 320, 120, 330, 150, 300);
+            ctx2d.fill();
+            
+            ctx2d.beginPath();
+            ctx2d.moveTo(280, 420);
+            ctx2d.bezierCurveTo(320, 430, 340, 480, 320, 540);
+            ctx2d.bezierCurveTo(300, 580, 280, 600, 260, 580);
+            ctx2d.bezierCurveTo(240, 560, 250, 500, 260, 460);
+            ctx2d.bezierCurveTo(265, 440, 270, 430, 280, 420);
+            ctx2d.fill();
+            
+            ctx2d.beginPath();
+            ctx2d.moveTo(580, 280);
+            ctx2d.bezierCurveTo(620, 260, 680, 250, 750, 280);
+            ctx2d.bezierCurveTo(800, 310, 820, 370, 780, 400);
+            ctx2d.bezierCurveTo(740, 430, 680, 420, 640, 390);
+            ctx2d.bezierCurveTo(610, 370, 590, 340, 580, 310);
+            ctx2d.bezierCurveTo(570, 290, 570, 290, 580, 280);
+            ctx2d.fill();
+            
+            ctx2d.beginPath();
+            ctx2d.moveTo(570, 420);
+            ctx2d.bezierCurveTo(600, 410, 650, 430, 660, 480);
+            ctx2d.bezierCurveTo(670, 530, 650, 580, 620, 600);
+            ctx2d.bezierCurveTo(590, 620, 560, 600, 550, 560);
+            ctx2d.bezierCurveTo(540, 520, 550, 460, 570, 420);
+            ctx2d.fill();
+            
+            ctx2d.fillStyle = '#ffdd88';
+            ctx2d.font = 'bold 60px "Comic Sans MS"';
+            ctx2d.fillText("⭐", 200, 320);
+            ctx2d.fillText("⭐", 650, 350);
+            ctx2d.fillText("⭐", 320, 520);
+            
+            ctx2d.fillStyle = '#ffffffcc';
+            ctx2d.beginPath();
+            ctx2d.ellipse(180, 180, 60, 40, 0, 0, Math.PI * 2);
+            ctx2d.fill();
+            ctx2d.beginPath();
+            ctx2d.ellipse(700, 180, 80, 45, 0, 0, Math.PI * 2);
+            ctx2d.fill();
+            
+            const cartoonEarthMap = new THREE.CanvasTexture(canvas);
+            
+            const cloudCanvas = document.createElement('canvas');
+            cloudCanvas.width = 1024;
+            cloudCanvas.height = 1024;
+            const cloudCtx = cloudCanvas.getContext('2d');
+            cloudCtx.fillStyle = 'rgba(0,0,0,0)';
+            cloudCtx.fillRect(0, 0, cloudCanvas.width, cloudCanvas.height);
+            cloudCtx.fillStyle = 'rgba(255,255,255,0.6)';
+            cloudCtx.beginPath();
+            cloudCtx.ellipse(200, 200, 80, 50, 0, 0, Math.PI * 2);
+            cloudCtx.fill();
+            cloudCtx.beginPath();
+            cloudCtx.ellipse(700, 300, 100, 60, 0, 0, Math.PI * 2);
+            cloudCtx.fill();
+            
+            const cartoonCloudMap = new THREE.CanvasTexture(cloudCanvas);
+            
+            const earthGeometry = new THREE.SphereGeometry(2.2, 64, 64);
+            const earthMaterial = new THREE.MeshStandardMaterial({
+                map: cartoonEarthMap,
+                color: 0xffffff,
+                roughness: 0.4,
+                metalness: 0.1,
+                emissive: 0x224466,
+                emissiveIntensity: 0.15
+            });
+            
+            const earth = new THREE.Mesh(earthGeometry, earthMaterial);
+            scene.add(earth);
+            
+            const cloudGeometry = new THREE.SphereGeometry(2.25, 64, 64);
+            const cloudMaterial = new THREE.MeshPhongMaterial({
+                map: cartoonCloudMap,
+                transparent: true,
+                opacity: 0.3,
+                blending: THREE.AdditiveBlending
+            });
+            const clouds = new THREE.Mesh(cloudGeometry, cloudMaterial);
+            scene.add(clouds);
+            
+            const atmosphereGeometry = new THREE.SphereGeometry(2.35, 64, 64);
+            const atmosphereMaterial = new THREE.MeshPhongMaterial({
+                color: 0xffaa88,
+                transparent: true,
+                opacity: 0.12,
+                side: THREE.BackSide
+            });
+            const atmosphere = new THREE.Mesh(atmosphereGeometry, atmosphereMaterial);
+            scene.add(atmosphere);
+            
+            // --- ANIMACINIS MĖNULIS (be veidelio) ---
+            const moonCanvas = document.createElement('canvas');
+            moonCanvas.width = 1024;
+            moonCanvas.height = 1024;
+            const moonCtx = moonCanvas.getContext('2d');
+            
+            moonCtx.fillStyle = '#FFFACD';
+            moonCtx.fillRect(0, 0, moonCanvas.width, moonCanvas.height);
+            
+            moonCtx.fillStyle = '#FFFACD';
+            moonCtx.beginPath();
+            moonCtx.arc(512, 512, 480, 0, Math.PI * 2);
+            moonCtx.fill();
+            
+            moonCtx.fillStyle = '#F5E6B8';
+            moonCtx.beginPath();
+            moonCtx.arc(350, 380, 55, 0, Math.PI * 2);
+            moonCtx.fill();
+            moonCtx.fillStyle = '#EDD8A0';
+            moonCtx.beginPath();
+            moonCtx.arc(350, 380, 40, 0, Math.PI * 2);
+            moonCtx.fill();
+            
+            moonCtx.fillStyle = '#F5E6B8';
+            moonCtx.beginPath();
+            moonCtx.arc(680, 420, 50, 0, Math.PI * 2);
+            moonCtx.fill();
+            moonCtx.fillStyle = '#EDD8A0';
+            moonCtx.beginPath();
+            moonCtx.arc(680, 420, 35, 0, Math.PI * 2);
+            moonCtx.fill();
+            
+            moonCtx.fillStyle = '#F5E6B8';
+            moonCtx.beginPath();
+            moonCtx.arc(520, 680, 45, 0, Math.PI * 2);
+            moonCtx.fill();
+            moonCtx.fillStyle = '#EDD8A0';
+            moonCtx.beginPath();
+            moonCtx.arc(520, 680, 30, 0, Math.PI * 2);
+            moonCtx.fill();
+            
+            moonCtx.fillStyle = '#F0E0B0';
+            for (let i = 0; i < 200; i++) {
+                const x = 150 + Math.random() * 724;
+                const y = 150 + Math.random() * 724;
+                const radius = 4 + Math.random() * 10;
+                moonCtx.beginPath();
+                moonCtx.arc(x, y, radius, 0, Math.PI * 2);
+                moonCtx.fill();
+            }
+            
+            moonCtx.fillStyle = '#FFD700';
+            moonCtx.font = 'bold 45px "Comic Sans MS"';
+            moonCtx.fillText("⭐", 180, 220);
+            moonCtx.fillText("⭐", 780, 320);
+            moonCtx.fillText("⭐", 620, 750);
+            
+            const moonTexture = new THREE.CanvasTexture(moonCanvas);
+            
+            const moonGeometry = new THREE.SphereGeometry(1.0, 128, 128);
+            const moonMaterial = new THREE.MeshStandardMaterial({
+                map: moonTexture,
+                roughness: 0.4,
+                metalness: 0.05,
+                emissive: 0x442200,
+                emissiveIntensity: 0.08
+            });
+            
+            const moon = new THREE.Mesh(moonGeometry, moonMaterial);
+            moon.position.set(13, 2.5, -10);
+            scene.add(moon);
+            
+            const moonGlowGeometry = new THREE.SphereGeometry(1.08, 32, 32);
+            const moonGlowMaterial = new THREE.MeshBasicMaterial({
+                color: 0xFFFACD,
+                transparent: true,
+                opacity: 0.12,
+                side: THREE.BackSide
+            });
+            const moonGlow = new THREE.Mesh(moonGlowGeometry, moonGlowMaterial);
+            moon.add(moonGlow);
+            
+            // --- Šviesos ---
+            const ambientLight = new THREE.AmbientLight(0x443366);
+            scene.add(ambientLight);
+            
+            const mainLight = new THREE.DirectionalLight(0xffeedd, 1.3);
+            mainLight.position.set(10, 10, 5);
+            scene.add(mainLight);
+            
+            const fillLight = new THREE.PointLight(0x88aaff, 0.5);
+            fillLight.position.set(-3, 2, 4);
+            scene.add(fillLight);
+            
+            const moonLight = new THREE.PointLight(0xFFFACD, 0.35);
+            moonLight.position.set(13, 2.5, -10);
+            scene.add(moonLight);
+            
+            // --- 3D fono žvaigždės ---
+            const starGeometry = new THREE.BufferGeometry();
+            const starCount = 5000;
+            const starPositions = new Float32Array(starCount * 3);
+            const starColors = new Float32Array(starCount * 3);
+            
+            for (let i = 0; i < starCount; i++) {
+                const radius = 50 + Math.random() * 120;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                starPositions[i*3] = radius * Math.sin(phi) * Math.cos(theta);
+                starPositions[i*3+1] = radius * Math.sin(phi) * Math.sin(theta) * 0.5;
+                starPositions[i*3+2] = radius * Math.cos(phi);
+                
+                const colorType = Math.random();
+                if (colorType < 0.5) {
+                    starColors[i*3] = 1.0;
+                    starColors[i*3+1] = 1.0;
+                    starColors[i*3+2] = 0.8;
+                } else if (colorType < 0.75) {
+                    starColors[i*3] = 1.0;
+                    starColors[i*3+1] = 0.7;
+                    starColors[i*3+2] = 0.9;
+                } else {
+                    starColors[i*3] = 0.7;
+                    starColors[i*3+1] = 0.9;
+                    starColors[i*3+2] = 1.0;
+                }
+            }
+            starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+            starGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+            
+            const starMaterial = new THREE.PointsMaterial({ size: 0.08, vertexColors: true, transparent: true, opacity: 0.7 });
+            const stars3d = new THREE.Points(starGeometry, starMaterial);
+            scene.add(stars3d);
+            
+            // --- 200 SAVYBIŲ MASYVAS (Lietuviškai) ---
+            const savybes = [
+                "ištikima", "sąžininga", "nuoširdi", "patikima", "empatiška", "supratinga", "pagarbi", "dosni", "kukli", "kantri",
+                "linksma", "optimistiška", "juokinga", "kūrybinga", "protinga", "išmintinga", "drąsi", "stipri", "atspari", "užsispyrusi",
+                "atsidavusi", "aistringa", "entuziastinga", "energinga", "gyvybinga", "autentiška", "tikra", "skaidri", "teisinga", "lygi",
+                "geraširdė", "meili", "šilta", "švelni", "maloni", "daili", "subtilus", "švelni", "saldi", "gailestinga",
+                "solidari", "nesavanaudiška", "nepasitikinti", "paslaugi", "dėmesinga", "atsižvelgianti", "detali", "pastabi", "įžvalgi", "intuityvi",
+                "įkvepianti", "motyvuojanti", "palaikanti", "pozityvi", "konstruktyvi", "iniciatyvi", "dinamiška", "vikri", "greita", "efektyvi",
+                "organizuota", "metodiška", "disciplinuota", "atsakinga", "įsipareigojusi", "ištikima", "atidavusi", "besąlygiška", "amžina",
+                "nuostabi", "neįtikėtina", "stulbinanti", "fantastiška", "blizganti", "spinduliuojanti", "šviesi", "ryški", "putojanti",
+                "unikalus", "ypatingas", "nepaprastas", "išskirtinis", "neprilygstamas", "nepakeičiamas", "vertingas", "brangus", "lobis", "brangakmenis",
+                "nepamirštamas", "įsimintinas", "reikšmingas", "svarbus", "esminis", "būtinas", "gyvybiškai svarbus", "neišvengiamas", "raktas",
+                "atvira", "imli", "lanksti", "prisitaikanti", "universali", "daugialypė", "pilna", "sąžininga", "tiesi", "garbinga",
+                "atspari", "besivystanti", "auganti", "žydinti", "klestinti", "sėkminga", "išsipildžiusi", "pilna", "patenkinta",
+                "dėkinga", "įvertinta", "vertinama", "myli", "mylima", "dievinama", "gerbiama", "žavima",
+                "svajotoja", "idealistė", "vizionierė", "novatorė", "pionierė", "pažengusi", "moderni", "atnaujinta", "išsilavinusi", "instruktuota",
+                "smalsi", "tyrinėtoja", "nuotykių ieškotoja", "drąsi", "iššūkių ieškanti", "ryžtinga", "tvirta",
+                "stabili", "saugi", "pasisitikinti", "rami", "taiki", "harmoninga", "subalansuota", "sutelkta", "įsišaknijusi",
+                "laisva", "nepriklausoma", "savarankiška", "įgaliota", "galinga", "įtakinga", "keičianti", "revoliucinė",
+                "svajota", "pageidaujama", "laukiama", "ieškota", "rasta", "atrasta", "atskleista", "išreikšta", "materializuota",
+                "gyva", "animuota", "putojanti", "burbuliuojanti", "šokinėjanti", "žaisminga", "besijuokianti", "šypsena", "džiugi",
+                "bendrininkė", "sesė", "siela", "širdis", "šviesa", "vadovė", "prieglobstis", "uostas", "namai", "šeima"
+            ];
+            
+            while (savybes.length < 200) {
+                savybes.push(...savybes.slice(0, 200 - savybes.length));
+            }
+            const galutinesSavybes = savybes.slice(0, 200);
+            
+            // --- Žodžiai kaip palydovai ---
+            const wordGroup = [];
+            
+            galutinesSavybes.forEach((savybe, index) => {
+                const div = document.createElement('div');
+                div.textContent = savybe;
+                div.style.color = '#FFF8E7';
+                div.style.fontSize = `${7 + Math.random() * 5}px`;
+                div.style.fontWeight = '400';
+                div.style.fontFamily = "'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive";
+                div.style.textShadow = '0 0 4px rgba(255,200,100,0.5)';
+                div.style.whiteSpace = 'nowrap';
+                div.style.background = 'none';
+                div.style.padding = '0';
+                div.style.border = 'none';
+                div.style.opacity = 0.6 + Math.random() * 0.4;
+                div.style.letterSpacing = '0.5px';
+                
+                const label = new CSS2DObject(div);
+                
+                const orbitRadius = 3.2 + Math.random() * 7.8;
+                const orbitAngle = Math.random() * Math.PI * 2;
+                
+                label.userData = {
+                    orbitRadius: orbitRadius,
+                    orbitSpeed: 0.1 + Math.random() * 0.6,
+                    orbitAngle: orbitAngle,
+                    verticalAmplitude: 0.3 + Math.random() * 1.0,
+                    verticalSpeed: 0.2 + Math.random() * 0.6,
+                    initialY: (Math.random() - 0.5) * 2.5
+                };
+                
+                label.position.x = Math.cos(orbitAngle) * orbitRadius;
+                label.position.z = Math.sin(orbitAngle) * orbitRadius;
+                label.position.y = label.userData.initialY;
+                
+                scene.add(label);
+                wordGroup.push(label);
+            });
+            
+            // Išskirtiniai žodžiai
+            const isskirtiniai = ["✨ TIKRA DRAUGĖ ✨", "💫 VISIEMS LAIKAMS 💫", "🌟 LOBIS ✨", "💝 BESĄLYGIŠKA 💝", "🌙 MĖNULIO DRAUGĖ 🌙"];
+            isskirtiniai.forEach((text, idx) => {
+                const div = document.createElement('div');
+                div.textContent = text;
+                div.style.color = '#FFE4B5';
+                div.style.fontSize = '12px';
+                div.style.fontWeight = 'bold';
+                div.style.fontFamily = "'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive";
+                div.style.textShadow = '0 0 6px rgba(255,150,100,0.6)';
+                div.style.background = 'none';
+                div.style.padding = '0';
+                div.style.border = 'none';
+                div.style.whiteSpace = 'nowrap';
+                div.style.letterSpacing = '1px';
+                
+                const label = new CSS2DObject(div);
+                const orbitRadius = 9 + idx * 0.5;
+                const orbitAngle = (idx / isskirtiniai.length) * Math.PI * 2;
+                
+                label.userData = {
+                    orbitRadius: orbitRadius,
+                    orbitSpeed: 0.12,
+                    orbitAngle: orbitAngle,
+                    verticalAmplitude: 0.6,
+                    verticalSpeed: 0.3,
+                    initialY: Math.sin(idx) * 1
+                };
+                
+                label.position.x = Math.cos(orbitAngle) * orbitRadius;
+                label.position.z = Math.sin(orbitAngle) * orbitRadius;
+                label.position.y = label.userData.initialY;
+                
+                scene.add(label);
+                wordGroup.push(label);
+            });
+            
+            // --- Dalelių žiedai ---
+            const debrisGeometry = new THREE.BufferGeometry();
+            const debrisCount = 2000;
+            const debrisPositions = new Float32Array(debrisCount * 3);
+            for (let i = 0; i < debrisCount; i++) {
+                const radius = 3.0 + Math.random() * 2;
+                const angle = Math.random() * Math.PI * 2;
+                const yOffset = (Math.random() - 0.5) * 2;
+                debrisPositions[i*3] = Math.cos(angle) * radius;
+                debrisPositions[i*3+1] = yOffset;
+                debrisPositions[i*3+2] = Math.sin(angle) * radius;
+            }
+            debrisGeometry.setAttribute('position', new THREE.BufferAttribute(debrisPositions, 3));
+            const debrisMaterial = new THREE.PointsMaterial({ color: 0xffaa88, size: 0.03, transparent: true, opacity: 0.3 });
+            const debrisRing = new THREE.Points(debrisGeometry, debrisMaterial);
+            scene.add(debrisRing);
+            
+            const debrisGeometry2 = new THREE.BufferGeometry();
+            const debrisCount2 = 1500;
+            const debrisPositions2 = new Float32Array(debrisCount2 * 3);
+            for (let i = 0; i < debrisCount2; i++) {
+                const radius = 4.5 + Math.random() * 2.5;
+                const angle = Math.random() * Math.PI * 2;
+                const yOffset = (Math.random() - 0.5) * 1.5;
+                debrisPositions2[i*3] = Math.cos(angle) * radius;
+                debrisPositions2[i*3+1] = yOffset;
+                debrisPositions2[i*3+2] = Math.sin(angle) * radius;
+            }
+            debrisGeometry2.setAttribute('position', new THREE.BufferAttribute(debrisPositions2, 3));
+            const debrisMaterial2 = new THREE.PointsMaterial({ color: 0x88ccff, size: 0.02, transparent: true, opacity: 0.25 });
+            const debrisRing2 = new THREE.Points(debrisGeometry2, debrisMaterial2);
+            scene.add(debrisRing2);
+            
+            // --- Animacija ---
+            let time = 0;
+            
+            function animate3d() {
+                requestAnimationFrame(animate3d);
+                time += 0.016;
+                
+                earth.rotation.y += 0.003;
+                clouds.rotation.y += 0.0035;
+                
+                const pulse = 0.1 + Math.sin(time * 1.5) * 0.03;
+                atmosphereMaterial.opacity = pulse;
+                
+                moon.rotation.y += 0.002;
+                moon.rotation.x = Math.sin(time * 0.3) * 0.05;
+                moon.rotation.z = Math.cos(time * 0.2) * 0.03;
+                moon.position.y = 2.5 + Math.sin(time * 0.5) * 0.15;
+                
+                moonLight.intensity = 0.3 + Math.sin(time * 1.2) * 0.1;
+                
+                controls.update();
+                
+                wordGroup.forEach(word => {
+                    const ud = word.userData;
+                    if (ud && ud.orbitRadius) {
+                        ud.orbitAngle += 0.005 * ud.orbitSpeed;
+                        if (ud.orbitAngle > Math.PI * 2) ud.orbitAngle -= Math.PI * 2;
+                        
+                        const x = Math.cos(ud.orbitAngle) * ud.orbitRadius;
+                        const z = Math.sin(ud.orbitAngle) * ud.orbitRadius;
+                        const y = ud.initialY + Math.sin(time * ud.verticalSpeed + ud.orbitRadius) * ud.verticalAmplitude * 0.3;
+                        
+                        word.position.x = x;
+                        word.position.z = z;
+                        word.position.y = y;
+                    }
+                });
+                
+                stars3d.rotation.y += 0.00015;
+                stars3d.rotation.x += 0.0001;
+                
+                debrisRing.rotation.y += 0.0015;
+                debrisRing.rotation.x = Math.sin(time * 0.25) * 0.1;
+                debrisRing2.rotation.y -= 0.001;
+                debrisRing2.rotation.x = Math.cos(time * 0.2) * 0.08;
+                
+                renderer.render(scene, camera);
+                labelRenderer.render(scene, camera);
+            }
+            
+            animate3d();
+            
+            window.addEventListener('resize', onWindowResize);
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                labelRenderer.setSize(window.innerWidth, window.innerHeight);
+            }
+            
+            console.log("🌍 3D pasaulis paleistas lietuviškai");
+        }
+    </script>
+</body>
+</html>
